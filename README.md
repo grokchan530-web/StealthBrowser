@@ -8,7 +8,7 @@ A small desktop browser built with Python and Qt WebEngine, which embeds Chromiu
 
 ## Windows desktop
 
-Install the latest Windows x64 EXE after closing any previous version. The browser has one window per user and proxy configuration. Starting it again brings that window forward. New-window links open in tabs within the same private session. Use **Home** to return to the start screen in the current tab and **Back** to return to the site.
+Install the [Windows x64 0.1.1 EXE](https://github.com/grokchan530-web/StealthBrowser/releases/download/v0.1.0-preview.1/StealthBrowser-0.1.1-Windows-x64.exe) after closing any previous version. The browser has one window per user and proxy configuration. Starting it again brings that window forward. New-window links open in tabs within the same private session. Use **Home** to return to the start screen in the current tab and **Back** to return to the site.
 
 ## Run from source
 
