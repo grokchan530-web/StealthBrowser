@@ -14,10 +14,10 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
@@ -41,7 +41,7 @@ jobs:
           kill -0 "$pid"
           kill "$pid"
           ditto -c -k --keepParent dist/StealthBrowser.app "release/StealthBrowser-macOS-$(uname -m).zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: StealthBrowser-${{ runner.os }}
           path: release/*
