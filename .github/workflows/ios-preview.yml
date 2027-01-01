@@ -16,7 +16,7 @@ jobs:
       - name: Compile device binary and validate IPA
         run: |
           if ! bash -x ios/build.sh > build.log 2>&1; then
-            grep -iE 'error:|failed|fatal|^\+' build.log | tail -15 | cut -c1-400 | sed 's/^/::error::/'
+            grep -v '^+' build.log | grep -iE 'error|failed|fatal|undefined|symbol' | head -8 | cut -c1-400 | sed 's/^/::error::/'
             exit 1
           fi
       - uses: actions/upload-artifact@v6
