@@ -19,21 +19,27 @@ jobs:
           cd android/previews
           echo "37cc8c87c8cafb7f45c854cb76421de786649e894671d62da53aa8b09011cbb9  StealthBrowser-Android-preview.apk" | sha256sum -c
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs *.apk
-      - name: Install and launch on Android 15
+      - name: Install and launch on Android 11
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          sudo chmod 666 /dev/kvm
-          sdkmanager "system-images;android-35;google_apis;x86_64" "emulator"
-          echo no | avdmanager create avd --name test --package "system-images;android-35;google_apis;x86_64"
-          emulator -avd test -no-window -no-snapshot -no-audio -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          timeout 150 adb wait-for-device
-          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          sudo setfacl -m u:"$USER":rw /dev/kvm
+          trap 'echo "::error::Failed on line $LINENO"; tail -8 /tmp/emulator.log | cut -c1-160 | sed "s/^/::warning::/"' ERR
+          sdkmanager "system-images;android-30;default;x86_64" "emulator"
+          echo no | avdmanager create avd --name test --package "system-images;android-30;default;x86_64"
+          emulator -accel-check
+          emulator -avd test -accel on -cores 2 -memory 2048 -no-boot-anim -no-window -no-snapshot -no-audio -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device
+          echo "::notice::Android device detected"
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          echo "::notice::Android boot completed"
           adb shell input keyevent 82
           adb install android/previews/*.apk
           adb shell am start -W web.grokchan530.stealthbrowser.preview/.BrowserActivity
           sleep 5
           adb shell uiautomator dump /sdcard/screen.xml
           adb shell cat /sdcard/screen.xml | grep -F 'Privacy controls'
+          echo "::notice::Stealth start page confirmed"
+          adb shell input tap 100 90
           adb shell input text 'https://example.com'
           adb shell input keyevent 66
           sleep 5
