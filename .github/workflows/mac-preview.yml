@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: packaging/mac-portable.sh x86_64
-      - name: Launch bundled browser and run integration tests with its runtime
+      - name: Launch the bundled browser
         run: |
           unzip -q release/StealthBrowser-macOS-x86_64.zip
           StealthBrowser.app/Contents/MacOS/StealthBrowser &
@@ -27,7 +27,14 @@ jobs:
           sleep 8
           kill -0 "$pid"
           kill "$pid"
-          StealthBrowser.app/Contents/Resources/python/bin/python3.13 -EsB -m unittest discover -s tests -v
+      - name: Verify the bundled runtime with browser integration tests
+        timeout-minutes: 3
+        run: |
+          runtime="$PWD/StealthBrowser.app/Contents/Resources/python/bin/python3.13"
+          if ! "$runtime" -EsB -c 'import faulthandler,unittest; faulthandler.dump_traceback_later(60, exit=True); unittest.main(module=None,argv=["tests","discover","-s","tests","-v"])' >tests.log 2>&1; then
+            tail -8 tests.log | cut -c1-300 | sed 's/^/::error::/'
+            exit 1
+          fi
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload v0.1.0-preview.1 release/StealthBrowser-macOS-x86_64.zip
