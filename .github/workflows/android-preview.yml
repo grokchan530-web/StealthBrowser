@@ -1,0 +1,53 @@
+name: Verify Android preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/previews/StealthBrowser-Android-preview.apk', '.github/workflows/android-preview.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          cd android/previews
+          echo "37cc8c87c8cafb7f45c854cb76421de786649e894671d62da53aa8b09011cbb9  StealthBrowser-Android-preview.apk" | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs *.apk
+      - name: Install and launch on Android 15
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo chmod 666 /dev/kvm
+          sdkmanager "system-images;android-35;google_apis;x86_64" "emulator"
+          echo no | avdmanager create avd --name test --package "system-images;android-35;google_apis;x86_64"
+          emulator -avd test -no-window -no-snapshot -no-audio -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          timeout 150 adb wait-for-device
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install android/previews/*.apk
+          adb shell am start -W web.grokchan530.stealthbrowser.preview/.BrowserActivity
+          sleep 5
+          adb shell uiautomator dump /sdcard/screen.xml
+          adb shell cat /sdcard/screen.xml | grep -F 'Privacy controls'
+          adb shell input text 'https://example.com'
+          adb shell input keyevent 66
+          sleep 5
+          adb shell uiautomator dump /sdcard/screen.xml
+          adb shell cat /sdcard/screen.xml | grep -F 'android.webkit.WebView'
+  attach:
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.1.0-preview.1 android/previews/StealthBrowser-Android-preview.apk
