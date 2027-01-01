@@ -1,0 +1,33 @@
+name: Intel Mac preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-preview.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: packaging/mac-portable.sh x86_64
+      - name: Launch bundled browser and run integration tests with its runtime
+        run: |
+          unzip -q release/StealthBrowser-macOS-x86_64.zip
+          StealthBrowser.app/Contents/MacOS/StealthBrowser &
+          pid=$!
+          sleep 8
+          kill -0 "$pid"
+          kill "$pid"
+          StealthBrowser.app/Contents/Resources/python/bin/python3.13 -EsB -m unittest discover -s tests -v
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.1.0-preview.1 release/StealthBrowser-macOS-x86_64.zip
