@@ -1,0 +1,36 @@
+name: Stage preview desktop assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-assets.yml']
+permissions: {}
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify native Windows artifact and attach installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/18412903395/zip" > windows.zip
+          echo "41345b0a36a0cf97f5c9d666ffabe99e3f2fcce4ef7fa14e07313ddc8b12b00f  windows.zip" | sha256sum -c
+          unzip windows.zip StealthBrowser-Windows-x64.exe
+          file StealthBrowser-Windows-x64.exe | grep PE32
+          gh release upload v0.1.0-preview.1 StealthBrowser-Windows-x64.exe
+  mac:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: packaging/mac-portable.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.1.0-preview.1 release/StealthBrowser-macOS-arm64.zip
