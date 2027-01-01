@@ -22,10 +22,13 @@ jobs:
       - name: Install and launch on Android 11
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo setfacl -m u:"$USER":rw /dev/kvm
           trap 'echo "::error::Failed on line $LINENO"; tail -8 /tmp/emulator.log | cut -c1-160 | sed "s/^/::warning::/"' ERR
           sdkmanager "system-images;android-30;default;x86_64" "emulator"
           echo no | avdmanager create avd --name test --package "system-images;android-30;default;x86_64"
+          emulator -list-avds | grep -Fx test
           emulator -accel-check
           emulator -avd test -accel on -cores 2 -memory 2048 -no-boot-anim -no-window -no-snapshot -no-audio -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 120 adb wait-for-device
@@ -39,7 +42,9 @@ jobs:
           adb shell uiautomator dump /sdcard/screen.xml
           adb shell cat /sdcard/screen.xml | grep -F 'Privacy controls'
           echo "::notice::Stealth start page confirmed"
-          adb shell input tap 100 90
+          adb pull /sdcard/screen.xml /tmp/screen.xml
+          read -r x y < <(python3 -c 'import re, xml.etree.ElementTree as ET; el = next(e for e in ET.parse("/tmp/screen.xml").iter("node") if e.get("class") == "android.widget.EditText"); x,y,r,b=map(int,re.findall(r"[0-9]+",el.get("bounds"))); print((x+r)//2,(y+b)//2)')
+          adb shell input tap "$x" "$y"
           adb shell input text 'https://example.com'
           adb shell input keyevent 66
           sleep 5
