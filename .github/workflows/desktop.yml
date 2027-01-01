@@ -1,0 +1,48 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['*.py', 'requirements.txt', 'packaging/**', '.github/workflows/desktop.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install pyinstaller
+      - run: python -m unittest discover -s tests -p test_privacy.py -v
+      - run: python -m PyInstaller --windowed --onedir --name StealthBrowser stealth.py
+      - if: runner.os == 'Windows'
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Start-Process dist\StealthBrowser\StealthBrowser.exe -PassThru
+          Start-Sleep 8
+          if ($app.HasExited -or !$app.MainWindowHandle) { throw "No browser window" }
+          $app.CloseMainWindow()
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p release
+          dist/StealthBrowser.app/Contents/MacOS/StealthBrowser &
+          pid=$!
+          sleep 8
+          kill -0 "$pid"
+          kill "$pid"
+          ditto -c -k --keepParent dist/StealthBrowser.app "release/StealthBrowser-macOS-$(uname -m).zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StealthBrowser-${{ runner.os }}
+          path: release/*
+          if-no-files-found: error
