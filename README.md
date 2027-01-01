@@ -1,5 +1,7 @@
 # StealthBrowser
 
+[Preview downloads](https://github.com/grokchan530-web/StealthBrowser/releases/tag/v0.1.0-preview.1) · [Platform differences and build instructions](docs/releases.md)
+
 A small desktop browser built with Python and Qt WebEngine, which embeds Chromium. The start page is drawn locally. Typing in the search box makes no suggestion requests. Submitting a search sends it to DuckDuckGo.
 
 ![StealthBrowser start page with privacy controls open](docs/private-session.png)

@@ -1,9 +1,6 @@
 name: Verify Android preview
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['android/previews/StealthBrowser-Android-preview.apk', '.github/workflows/android-preview.yml']
 permissions: {}
 jobs:
   verify:
@@ -50,15 +47,3 @@ jobs:
           sleep 5
           adb shell uiautomator dump /sdcard/screen.xml
           adb shell cat /sdcard/screen.xml | grep -F 'android.webkit.WebView'
-  attach:
-    needs: verify
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload v0.1.0-preview.1 android/previews/StealthBrowser-Android-preview.apk
