@@ -10,6 +10,7 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 
 PATHS = {
+    'menu': 'M12 5h.01M12 12h.01M12 19h.01',
     'back': 'M20 12H4m7-7-7 7 7 7',
     'next': 'M4 12h16m-7-7 7 7-7 7',
     'refresh': 'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
@@ -35,6 +36,8 @@ def icon(name, color='#d7d4e5', size=24):
     svg = GHOST if name == 'ghost' else f'''<svg xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 24 24"><path d="{PATHS[name]}" stroke="{color}" stroke-width="1.8"
     stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'''
+    if name == 'menu':
+        svg = svg.replace('stroke-width="1.8"', 'stroke-width="3.6"')
     pix = QPixmap(size * 2, size * 2)
     pix.fill(Qt.transparent)
     painter = QPainter(pix)
@@ -66,6 +69,8 @@ def nightscape(size, scale):
             p.drawEllipse(QPointF(x, y), .5, 3.5)
             p.drawEllipse(QPointF(x, y), 3, .5)
     for x, y, length in [(.14, .25, 82), (.69, .14, 53), (.08, .51, 36)]:
+        if w < 580 and x < .5:
+            continue
         a, b = QPointF(x*w, y*h), QPointF(x*w+length, y*h-length*.42)
         comet = QLinearGradient(a, b)
         comet.setColorAt(0, QColor('#b6d2baff'))
@@ -73,7 +78,7 @@ def nightscape(size, scale):
         p.setPen(QPen(QBrush(comet), 1.4))
         p.drawLine(a, b)
     p.setPen(Qt.NoPen)
-    moon = QPointF(.845*w, .215*h)
+    moon = QPointF(.90*w, .10*h) if w < 580 else QPointF(.845*w, .215*h)
     r = min(w, h) * .043
     glow = QRadialGradient(moon, r*5)
     glow.setColorAt(0, QColor('#61b392ff'))

@@ -46,7 +46,7 @@ def destination(text):
             or re.match(r'^localhost([:/]|$)', text, re.I)):
         url = QUrl('https://' + text)
     else:
-        return QUrl('https://duckduckgo.com/?q=' + quote_plus(text))
+        return QUrl('https://www.google.com/search?q=' + quote_plus(text))
     if not url.isValid() or not url.host() or '@' in url.authority():
         raise ValueError('Invalid address. Do not include login details.')
     return url

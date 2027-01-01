@@ -11,7 +11,7 @@ class Inputs(unittest.TestCase):
 
     def test_search(self):
         self.assertEqual(destination('a + b&c').toEncoded().data(),
-                         b'https://duckduckgo.com/?q=a+%2B+b%26c')
+                         b'https://www.google.com/search?q=a+%2B+b%26c')
 
     def test_unsafe_input(self):
         for text in ['file:///tmp/x', 'javascript:alert(1)', 'data:text/html,test',

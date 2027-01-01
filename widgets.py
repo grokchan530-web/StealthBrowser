@@ -8,26 +8,39 @@ from PySide6.QtWidgets import (
 from artwork import icon, nightscape
 
 STYLE = """
-QWidget { color: #eeedf8; font: 14px "Open Sans", "Segoe UI", sans-serif; }
+QWidget { color: #eeedf8; font-size: 14px; }
+QMenu, QToolTip { background: #232132; color: #f0edf8; border: 1px solid #474259; padding: 5px; }
+QMenu::item { padding: 7px 25px 7px 14px; border-radius: 5px; }
+QMenu::item:selected { background: #483969; }
+QMenu::item:disabled { color: #938ca6; }
+QMenu::separator { background: #494459; height: 1px; margin: 5px; }
+#findBar { background: #1c1b2b; }
+#findInput { padding: 6px 12px; background: #10101b; border-radius: 8px; }
+QProgressBar { background: #1c1b2b; border: none; }
+QProgressBar::chunk { background: #bb9bff; }
 QMainWindow, QMessageBox, #tabs { background: #10101b; }
 #toolbar, #drawer { background: #1c1b2b; }
-QTabBar::tab { background: transparent; padding: 6px 12px; min-width: 90px;
+QTabBar::tab { background: transparent; padding: 6px 12px; min-width: 110px;
     max-width: 195px; height: 23px; border-top-left-radius: 9px; border-top-right-radius: 9px; }
 QTabBar::tab:hover, QPushButton:hover { background: #302f43; }
 QTabBar::tab:selected { background: #1c1b2b; }
 QTabBar::scroller { width: 40px; }
 QTabBar QToolButton { background: #242239; }
-QPushButton { border: none; background: transparent; border-radius: 8px; padding: 6px; }
+QPushButton { border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 6px; }
 QPushButton:pressed, QPushButton:checked { background: #45405c; }
 QPushButton:focus, QCheckBox:focus { border: 1px solid #bc9aff; }
 QLineEdit { background: transparent; border: 0; selection-background-color: #7757c1; }
-#address { background: #0f0f1c; border-radius: 18px; padding: 0 12px; }
+#address { background: #0f0f1c; border-radius: 18px; padding: 0 12px; border: 2px solid transparent; }
+#address:focus { border-color: #b599ed; }
+QLineEdit { color: #f4f3fc; placeholder-text-color: #afaac2; }
+#tabClose { padding: 1px; border-radius: 10px; }
+#tabClose:hover { background: #524d64; }
 #private { background: #382d56; border-radius: 16px; padding: 6px 14px; color: #d7bcff; font-weight: 600; }
 #private:hover, #private:checked { background: #503c78; }
 #wordmark { font-size: 57px; letter-spacing: -3px; font-weight: 700; color: white; }
 #search { background: #19172d; border: 1px solid #82729f; border-radius: 29px; }
 #search QLineEdit { font-size: 16px; }
-#go { background: #bc9cff; border-radius: 21px; }
+#go { background: #bc9cff; border-radius: 21px; padding: 0; }
 #go:hover { background: #d6bdff; }
 #chip { background: rgba(25,21,49,185); border: 1px solid rgba(202,180,255,60);
     border-radius: 17px; padding: 8px 16px; font-size: 13px; font-weight: 500; }
@@ -67,6 +80,7 @@ def button(symbol, title, action, name='', color='#d7d4e5', size=19):
     item.setToolTip(title)
     item.setAccessibleName(title)
     item.setCursor(Qt.PointingHandCursor)
+    item.setAutoDefault(False)
     item.clicked.connect(action)
     return item
 
@@ -98,7 +112,7 @@ class Home(QWidget):
         glass.setPixmap(icon('search', '#c2b9db').pixmap(22, 22))
         bar.addWidget(glass)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('Search DuckDuckGo or enter address')
+        self.search.setPlaceholderText('Search Google or type a URL')
         self.search.setAccessibleName('Search or enter address')
         submit = lambda: browser.navigate(self.search.text())
         self.search.returnPressed.connect(submit)
@@ -124,9 +138,18 @@ class Home(QWidget):
         lock = QLabel()
         lock.setPixmap(icon('lock', '#bbb5ce').pixmap(14, 14))
         foot.addWidget(lock)
-        foot.addWidget(label('History and cookies are cleared when you end this session.', 'foot'))
+        note = label('History and cookies are cleared when you end this session.', 'foot')
+        note.setMinimumWidth(min(350, note.sizeHint().width()))
+        note.setWordWrap(True)
+        note.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        note.setAlignment(Qt.AlignCenter)
+        foot.addWidget(note)
         foot.addStretch()
         layout.addLayout(foot)
+
+    def hideEvent(self, event):
+        self.scene = None
+        super().hideEvent(event)
 
     def paintEvent(self, event):
         if not self.scene or self.scene.size() != self.size() * self.devicePixelRatioF():

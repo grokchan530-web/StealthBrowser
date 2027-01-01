@@ -1,5 +1,7 @@
 """Integration checks with a local, non-forwarding HTTP proxy."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import tempfile
+from pathlib import Path
 import threading
 import time
 import unittest
@@ -10,7 +12,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from browser import Browser
 from privacy import Attr
-from stealth import application
+from stealth import Instance, application
 from widgets import Home
 
 
@@ -24,6 +26,9 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
         self.end_headers()
+        if self.path.endswith('/popup'):
+            self.wfile.write(b'<a style="display:block;padding:18px" target="_blank" href="/page">New tab</a>')
+            return
         if self.path.endswith('/frame'):
             self.wfile.write(b"""
                 <script>
@@ -164,4 +169,95 @@ class BrowserTests(unittest.TestCase):
         wait_for(lambda: w.address.text() == 'http://fixture.test/page')
         w.new_tab()
         w.tabs.setCurrentIndex(0)
+        self.assertEqual(w.address.text(), 'http://fixture.test/page')
+
+    def test_home_in_place(self):
+        w = self.window
+        w.controls.switches['https'].click()
+        w.navigate('http://fixture.test/page')
+        wait_for(lambda: w.current().title() == 'JavaScript ran')
+        page = w.current()
+        w.home_button.click()
+        self.assertEqual(w.tabs.count(), 1)
+        self.assertIsInstance(w.current(), Home)
+        self.assertEqual(w.address.text(), '')
+        w.back.click()
+        self.assertIs(w.current(), page)
+        self.assertEqual(w.address.text(), 'http://fixture.test/page')
+        w.back.click()
+        self.assertIsInstance(w.current(), Home)
+        w.forward.click()
+        self.assertIs(w.current(), page)
+
+    def test_link_opens_in_browser(self):
+        w = self.window
+        w.controls.switches['https'].click()
+        w.navigate('http://fixture.test/popup')
+        first = w.current()
+        wait_for(lambda: first.url().path() == '/popup' and not first.page().isLoading())
+        QTest.mouseClick(first.focusProxy(), Qt.LeftButton, Qt.NoModifier, QPoint(27, 24))
+        wait_for(lambda: w.tabs.count() == 2 and w.current().url().path() == '/page')
+        self.assertIs(w.current().window(), w)
+        self.assertIs(w.current().page().profile(), first.page().profile())
+        w.close_tab(1)
+        self.assertIs(w.current(), first)
+
+    def test_tab_movement(self):
+        w = self.window
+        first = w.current()
+        w.new_tab()
+        second = w.current()
+        w.tabs.moveTab(1, 0)
+        self.assertIs(w.current(), second)
+        w.tabs.tabButton(0, w.tabs.ButtonPosition.RightSide).click()
+        self.assertIs(w.current(), first)
+
+    def test_search_uses_embedded_chromium(self):
+        w = self.window
+        self.server.urls.clear()
+        w.current().search.setText('a search')
+        QTest.keyClick(w.current().search, Qt.Key_Return)
+        wait_for(lambda: 'www.google.com:443' in self.server.urls)
+        self.assertEqual(w.tabs.count(), 1)
+        self.assertIs(w.current().window(), w)
+        self.assertIsInstance(w.current(), QWebEngineView)
+
+    def test_menu_shortcuts(self):
+        w = self.window
+        w.controls.switches['https'].click()
+        w.navigate('http://fixture.test/page')
+        wait_for(lambda: w.current().title() == 'JavaScript ran')
+        w.show_find()
+        w.find_input.setText('next')
+        w.find_next()
+        w.escape()
+        self.assertFalse(w.find_bar.isVisible())
+        w.zoom(.1)
+        self.assertGreater(w.current().zoomFactor(), 1)
+        w.zoom(0)
+        self.assertEqual(w.current().zoomFactor(), 1)
+
+    def test_second_launch_reuses_window(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Instance(None, Path(folder))
+            self.assertTrue(first.acquire())
+            try:
+                first.watch(self.window)
+                self.window.showMinimized()
+                second = Instance(None, Path(folder))
+                self.assertFalse(second.acquire())
+                wait_for(lambda: not self.window.isMinimized())
+            finally:
+                first.close()
+
+    def test_address_bar_is_not_rewritten_while_typing(self):
+        w = self.window
+        w.controls.switches['https'].click()
+        w.navigate('http://fixture.test/page')
+        wait_for(lambda: w.current().title() == 'JavaScript ran')
+        w.focus_address()
+        QTest.keyClicks(w.address, 'my search')
+        w.update_tab(w.pages.currentWidget())
+        self.assertEqual(w.address.text(), 'my search')
+        w.escape()
         self.assertEqual(w.address.text(), 'http://fixture.test/page')

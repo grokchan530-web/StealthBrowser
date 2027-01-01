@@ -23,15 +23,35 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m pip install pyinstaller
       - run: python -m unittest discover -s tests -p test_privacy.py -v
-      - run: python -m PyInstaller --windowed --onedir --name StealthBrowser stealth.py
-      - if: runner.os == 'Windows'
+      - run: python -m PyInstaller --windowed --onedir --noupx --name StealthBrowser stealth.py
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
         run: |
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $app = Start-Process dist\StealthBrowser\StealthBrowser.exe -PassThru
-          Start-Sleep 8
-          if ($app.HasExited -or !$app.MainWindowHandle) { throw "No browser window" }
-          $app.CloseMainWindow()
+      - name: Install and verify two launches share one window
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: |
+          $setup = (Get-ChildItem release\*.exe).FullName
+          $install = Start-Process $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($install.ExitCode) { throw "Installer failed: $($install.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\StealthBrowser\StealthBrowser.exe"
+          $app = Start-Process $exe -PassThru
+          try {
+            Start-Sleep 8
+            $app.Refresh()
+            if ($app.HasExited -or !$app.MainWindowHandle) { throw "No browser window" }
+            $handle = $app.MainWindowHandle
+            $second = Start-Process $exe -PassThru
+            if (!$second.WaitForExit(20000) -or $second.ExitCode) { throw "Second launch did not hand off" }
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -ne $handle) { throw "Original window lost" }
+            $windows = @(Get-Process StealthBrowser | Where-Object { $_.MainWindowHandle -ne 0 })
+            if ($windows.Count -ne 1) { throw "Expected one window, got $($windows.Count)" }
+          } finally {
+            if (!$app.HasExited) { $app.CloseMainWindow() }
+          }
       - if: runner.os == 'macOS'
         run: |
           mkdir -p release
@@ -46,3 +66,24 @@ jobs:
           name: StealthBrowser-${{ runner.os }}
           path: release/*
           if-no-files-found: error
+
+  windows-browser-tests:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Test Chromium tabs, privacy, search and single-window behavior
+        run: |
+          python -m unittest discover -s tests -v *> tests.log
+          $result = $LASTEXITCODE
+          Get-Content tests.log
+          if ($result) {
+            Get-Content tests.log | Select-String 'FAIL:|ERROR:|Error:|Traceback|line [0-9]+' | Select-Object -Last 9 | ForEach-Object { Write-Output "::error::$_" }
+            exit $result
+          }
