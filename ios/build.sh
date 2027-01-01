@@ -10,7 +10,7 @@ xcrun --sdk iphoneos swiftc -parse-as-library -O -swift-version 5 \
   ios/Stealth.swift -o "$app/Stealth"
 cp ios/Info.plist "$app/"
 plutil -lint "$app/Info.plist"
-xcrun lipo -verify_arch arm64 "$app/Stealth"
+xcrun lipo "$app/Stealth" -verify_arch arm64
 out="$PWD/release/StealthBrowser-iOS-unsigned.ipa"
 (cd "$work"; zip -qr "$work/result.ipa" Payload)
 cp "$work/result.ipa" "$out"
