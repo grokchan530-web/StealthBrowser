@@ -1,0 +1,21 @@
+name: iOS preview for self-signing
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios-preview.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: ios/build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: StealthBrowser-iOS
+          path: release/*.ipa
+          if-no-files-found: error
